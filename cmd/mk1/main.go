@@ -9,13 +9,13 @@ import (
 	"os"
 	"sort"
 
-	"github.com/S1riyS/compilers-course/ast"
-	"github.com/S1riyS/compilers-course/interpreter"
-	"github.com/S1riyS/compilers-course/lexer"
-	"github.com/S1riyS/compilers-course/optimizer"
-	"github.com/S1riyS/compilers-course/parser"
-	"github.com/S1riyS/compilers-course/printer"
-	"github.com/S1riyS/compilers-course/semantic"
+	"github.com/S1riyS/compilers-course/internal/ast"
+	"github.com/S1riyS/compilers-course/internal/interpreter"
+	"github.com/S1riyS/compilers-course/internal/lexer"
+	"github.com/S1riyS/compilers-course/internal/optimizer"
+	"github.com/S1riyS/compilers-course/internal/parser"
+	"github.com/S1riyS/compilers-course/internal/printer"
+	"github.com/S1riyS/compilers-course/internal/semantic"
 )
 
 type inputOptions struct {

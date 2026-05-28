@@ -1,6 +1,6 @@
 package semantic
 
-import "github.com/S1riyS/compilers-course/ast"
+import "github.com/S1riyS/compilers-course/internal/ast"
 
 // FunctionInfo records arity for semantic checks.
 type FunctionInfo struct {

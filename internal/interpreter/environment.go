@@ -3,7 +3,7 @@ package interpreter
 import (
 	"fmt"
 
-	"github.com/S1riyS/compilers-course/ast"
+	"github.com/S1riyS/compilers-course/internal/ast"
 )
 
 // Environment stores runtime variables and functions for interpretation.

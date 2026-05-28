@@ -6,7 +6,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/S1riyS/compilers-course/ast"
+	"github.com/S1riyS/compilers-course/internal/ast"
 )
 
 // ASTPrinter prints the AST in a tree-like form.

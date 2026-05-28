@@ -1,8 +1,8 @@
 package semantic
 
 import (
-	"github.com/S1riyS/compilers-course/ast"
-	"github.com/S1riyS/compilers-course/lexer"
+	"github.com/S1riyS/compilers-course/internal/ast"
+	"github.com/S1riyS/compilers-course/internal/lexer"
 )
 
 // MessageType identifies the severity of a semantic message.

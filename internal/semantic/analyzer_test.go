@@ -3,9 +3,9 @@ package semantic
 import (
 	"testing"
 
-	"github.com/S1riyS/compilers-course/ast"
-	"github.com/S1riyS/compilers-course/lexer"
-	"github.com/S1riyS/compilers-course/parser"
+	"github.com/S1riyS/compilers-course/internal/ast"
+	"github.com/S1riyS/compilers-course/internal/lexer"
+	"github.com/S1riyS/compilers-course/internal/parser"
 )
 
 func TestAnalyzerDetectsFlowAndTypeErrors(t *testing.T) {

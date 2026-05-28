@@ -1,7 +1,7 @@
 package ast
 
 import (
-	"github.com/S1riyS/compilers-course/lexer"
+	"github.com/S1riyS/compilers-course/internal/lexer"
 )
 
 // SourceLocation identifies a position in the source file.

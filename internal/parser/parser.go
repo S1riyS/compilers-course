@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/S1riyS/compilers-course/ast"
-	"github.com/S1riyS/compilers-course/lexer"
+	"github.com/S1riyS/compilers-course/internal/ast"
+	"github.com/S1riyS/compilers-course/internal/lexer"
 )
 
 // Parser builds an AST from a sequence of tokens.

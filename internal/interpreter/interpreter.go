@@ -3,8 +3,8 @@ package interpreter
 import (
 	"fmt"
 
-	"github.com/S1riyS/compilers-course/ast"
-	"github.com/S1riyS/compilers-course/lexer"
+	"github.com/S1riyS/compilers-course/internal/ast"
+	"github.com/S1riyS/compilers-course/internal/lexer"
 )
 
 // returnValue is used with panic/recover to implement `return` (mirrors the TS reference).
