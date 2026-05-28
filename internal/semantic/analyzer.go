@@ -93,6 +93,7 @@ func (a *Analyzer) visitStatement(st ast.Statement) {
 		}
 
 		var variableType ast.PrimitiveTypeName
+		var elementType ast.PrimitiveTypeName
 		if ok {
 			variableType = declaredType
 		} else if hasInitializerType {
@@ -104,17 +105,34 @@ func (a *Analyzer) visitStatement(st ast.Statement) {
 			return
 		}
 
-		if !a.env.DefineVariable(s.Name, variableType, false, s.Location) {
+		if s.Initializer != nil {
+			elementType = a.arrayElementType(s.Initializer)
+		}
+		if variableType == ast.PrimitiveArray && elementType == "" && ok && declaredType == ast.PrimitiveArray {
+			a.pushMessage(MessageError, "Array variable '"+s.Name+"' requires an initializer with elements or inferred element type.", s.Location)
+			return
+		}
+
+		if !a.env.DefineVariable(s.Name, variableType, elementType, false, s.Location) {
 			a.pushMessage(MessageError, "Variable '"+s.Name+"' is already defined.", s.Location)
 			return
 		}
 
-		if ok && hasInitializerType && declaredType != initializerType {
+		if ok && hasInitializerType && !typesCompatible(declaredType, initializerType) {
 			a.pushMessage(
 				MessageError,
 				"Cannot initialize variable '"+s.Name+"' of type '"+string(declaredType)+"' with value of type '"+string(initializerType)+"'.",
 				s.Location,
 			)
+		}
+		if variableType == ast.PrimitiveArray && elementType != "" && hasInitializerType {
+			if initElem := a.arrayElementType(s.Initializer); initElem != "" && initElem != elementType {
+				a.pushMessage(
+					MessageError,
+					"Cannot initialize array '"+s.Name+"' with elements of type '"+string(initElem)+"'.",
+					s.Location,
+				)
+			}
 		}
 
 		if s.Initializer != nil {
@@ -171,7 +189,7 @@ func (a *Analyzer) visitStatement(st ast.Statement) {
 		prev := a.env
 		a.env = NewEnvironment(prev)
 		for _, param := range s.Params {
-			if !a.env.DefineVariable(param, "", true, s.Location) {
+			if !a.env.DefineVariable(param, "", "", true, s.Location) {
 				a.pushMessage(MessageError, "Variable '"+param+"' is already defined.", s.Location)
 			}
 		}
@@ -254,6 +272,12 @@ func (a *Analyzer) visitExpression(expr ast.Expression) (ast.PrimitiveTypeName, 
 			a.visitExpression(arg)
 		}
 		return "", false
+	case *ast.ArrayLiteralExpression:
+		return a.visitArrayLiteral(e)
+	case *ast.IndexExpression:
+		return a.visitIndexExpression(e)
+	case *ast.IndexAssignExpression:
+		return a.visitIndexAssignExpression(e)
 	default:
 		location := expr.GetLocation()
 		a.pushMessage(MessageError, "Unsupported expression type.", location)
@@ -272,7 +296,7 @@ func (a *Analyzer) resolveDeclaredType(
 
 	typ := ast.PrimitiveTypeName(typeName)
 	switch typ {
-	case ast.PrimitiveNumber, ast.PrimitiveString, ast.PrimitiveBoolean:
+	case ast.PrimitiveNumber, ast.PrimitiveString, ast.PrimitiveBoolean, ast.PrimitiveArray:
 		return typ, true
 	default:
 		location := fallback
@@ -281,11 +305,141 @@ func (a *Analyzer) resolveDeclaredType(
 		}
 		a.pushMessage(
 			MessageError,
-			"Unknown type '"+typeName+"'. Expected one of: number, string, boolean.",
+			"Unknown type '"+typeName+"'. Expected one of: number, string, boolean, array.",
 			location,
 		)
 		return "", false
 	}
+}
+
+func (a *Analyzer) visitArrayLiteral(e *ast.ArrayLiteralExpression) (ast.PrimitiveTypeName, bool) {
+	if len(e.Elements) == 0 {
+		a.pushMessage(MessageError, "Array literal must contain at least one element.", e.Location)
+		return "", false
+	}
+
+	var elementType ast.PrimitiveTypeName
+	for i, elem := range e.Elements {
+		typ, ok := a.visitExpression(elem)
+		if !ok {
+			return "", false
+		}
+		if typ == "" {
+			a.pushMessage(MessageError, "Array element type could not be inferred.", elem.GetLocation())
+			return "", false
+		}
+		if i == 0 {
+			elementType = typ
+			continue
+		}
+		if typ != elementType {
+			a.pushMessage(
+				MessageError,
+				"Array elements must have the same type, got '"+string(elementType)+"' and '"+string(typ)+"'.",
+				elem.GetLocation(),
+			)
+			return "", false
+		}
+	}
+	_ = elementType
+	return ast.PrimitiveArray, true
+}
+
+func (a *Analyzer) visitIndexExpression(e *ast.IndexExpression) (ast.PrimitiveTypeName, bool) {
+	objectType, ok := a.visitExpression(e.Object)
+	if !ok {
+		return "", false
+	}
+	indexType, indexOK := a.visitExpression(e.Index)
+	if !indexOK {
+		return "", false
+	}
+	if indexType != "" && indexType != ast.PrimitiveNumber {
+		a.pushMessage(MessageError, "Array index must be a number, got '"+string(indexType)+"'.", e.Index.GetLocation())
+		return "", false
+	}
+	if objectType != ast.PrimitiveArray {
+		a.pushMessage(MessageError, "Index operator requires an array, got '"+string(objectType)+"'.", e.Location)
+		return "", false
+	}
+	elementType := a.indexedElementType(e.Object)
+	if elementType == "" {
+		return "", true
+	}
+	return elementType, true
+}
+
+func (a *Analyzer) visitIndexAssignExpression(e *ast.IndexAssignExpression) (ast.PrimitiveTypeName, bool) {
+	objectType, ok := a.visitExpression(e.Object)
+	if !ok {
+		return "", false
+	}
+	indexType, indexOK := a.visitExpression(e.Index)
+	if !indexOK {
+		return "", false
+	}
+	if indexType != "" && indexType != ast.PrimitiveNumber {
+		a.pushMessage(MessageError, "Array index must be a number, got '"+string(indexType)+"'.", e.Index.GetLocation())
+		return "", false
+	}
+	if objectType != ast.PrimitiveArray {
+		a.pushMessage(MessageError, "Index assignment requires an array, got '"+string(objectType)+"'.", e.Location)
+		return "", false
+	}
+	valueType, valueOK := a.visitExpression(e.Value)
+	if !valueOK {
+		return "", false
+	}
+	elementType := a.indexedElementType(e.Object)
+	if elementType != "" && valueType != "" && elementType != valueType {
+		a.pushMessage(
+			MessageError,
+			"Cannot assign value of type '"+string(valueType)+"' to array element of type '"+string(elementType)+"'.",
+			e.Location,
+		)
+	}
+	return valueType, true
+}
+
+func (a *Analyzer) indexedElementType(object ast.Expression) ast.PrimitiveTypeName {
+	if variable, ok := object.(*ast.VariableExpression); ok {
+		if elementType, ok := a.env.GetVariableElementType(variable.Name); ok {
+			return elementType
+		}
+	}
+	if index, ok := object.(*ast.IndexExpression); ok {
+		return a.indexedElementType(index.Object)
+	}
+	return ""
+}
+
+func (a *Analyzer) arrayElementType(expr ast.Expression) ast.PrimitiveTypeName {
+	switch e := expr.(type) {
+	case *ast.ArrayLiteralExpression:
+		if len(e.Elements) == 0 {
+			return ""
+		}
+		typ, ok := a.visitExpression(e.Elements[0])
+		if !ok {
+			return ""
+		}
+		return typ
+	case *ast.VariableExpression:
+		elementType, ok := a.env.GetVariableElementType(e.Name)
+		if !ok {
+			return ""
+		}
+		return elementType
+	default:
+		return ""
+	}
+}
+
+func typesCompatible(declared, initializer ast.PrimitiveTypeName) bool {
+	if declared == initializer {
+		return true
+	}
+	return declared == ast.PrimitiveArray && initializer == ast.PrimitiveArray
 }
 
 func (a *Analyzer) pushMessage(messageType MessageType, text string, location ast.SourceLocation) {

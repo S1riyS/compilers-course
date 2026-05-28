@@ -73,6 +73,31 @@ func TestCheckCommandReportsSemanticErrors(t *testing.T) {
 	}
 }
 
+func TestRunCommandWithArrays(t *testing.T) {
+	stdout := &bytes.Buffer{}
+	stderr := &bytes.Buffer{}
+
+	src := `
+var nums = [10, 20, 30];
+print nums[0];
+nums[1] = 99;
+print nums[1];
+print nums[2];
+`
+	err := run(
+		[]string{"run", "--code", src},
+		strings.NewReader(""),
+		stdout,
+		stderr,
+	)
+	if err != nil {
+		t.Fatalf("run() error = %v, stderr = %s", err, stderr.String())
+	}
+	if got := stdout.String(); got != "10\n99\n30\n" {
+		t.Fatalf("stdout = %q, want %q", got, "10\n99\n30\n")
+	}
+}
+
 func TestASTCompareOptShowsBeforeAndAfter(t *testing.T) {
 	stdout := &bytes.Buffer{}
 	stderr := &bytes.Buffer{}

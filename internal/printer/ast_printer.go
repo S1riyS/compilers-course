@@ -110,6 +110,20 @@ func (p *ASTPrinter) printNode(w io.Writer, node any, indent string, isLast bool
 		for i, arg := range n.Args {
 			p.printNode(w, arg, childIndent, i == len(n.Args)-1)
 		}
+	case *ast.ArrayLiteralExpression:
+		fmt.Fprintf(w, "%s%sArrayLiteral (%d elements)\n", indent, marker, len(n.Elements))
+		for i, elem := range n.Elements {
+			p.printNode(w, elem, childIndent, i == len(n.Elements)-1)
+		}
+	case *ast.IndexExpression:
+		fmt.Fprintf(w, "%s%sIndexExpression\n", indent, marker)
+		p.printNode(w, n.Object, childIndent, false)
+		p.printNode(w, n.Index, childIndent, true)
+	case *ast.IndexAssignExpression:
+		fmt.Fprintf(w, "%s%sIndexAssignExpression\n", indent, marker)
+		p.printNode(w, n.Object, childIndent, false)
+		p.printNode(w, n.Index, childIndent, false)
+		p.printNode(w, n.Value, childIndent, true)
 	default:
 		fmt.Fprintf(w, "%s%sUnknown Node: %T\n", indent, marker, n)
 	}

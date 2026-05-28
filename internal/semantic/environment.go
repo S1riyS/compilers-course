@@ -13,6 +13,7 @@ type VariableState struct {
 	Initialized bool
 	Used        bool
 	Type        ast.PrimitiveTypeName
+	ElementType ast.PrimitiveTypeName // element type for array variables
 	Location    ast.SourceLocation
 }
 
@@ -37,6 +38,7 @@ func NewEnvironment(parent *Environment) *Environment {
 func (e *Environment) DefineVariable(
 	name string,
 	typ ast.PrimitiveTypeName,
+	elementType ast.PrimitiveTypeName,
 	initialized bool,
 	location ast.SourceLocation,
 ) bool {
@@ -47,6 +49,7 @@ func (e *Environment) DefineVariable(
 		Initialized: initialized,
 		Used:        false,
 		Type:        typ,
+		ElementType: elementType,
 		Location:    location,
 	}
 	return true
@@ -114,6 +117,20 @@ func (e *Environment) GetVariableType(name string) (ast.PrimitiveTypeName, bool)
 	}
 	if e.parent != nil {
 		return e.parent.GetVariableType(name)
+	}
+	return "", false
+}
+
+// GetVariableElementType returns the element type of an array variable.
+func (e *Environment) GetVariableElementType(name string) (ast.PrimitiveTypeName, bool) {
+	if variable, exists := e.variables[name]; exists {
+		if variable.Type == ast.PrimitiveArray && variable.ElementType != "" {
+			return variable.ElementType, true
+		}
+		return "", false
+	}
+	if e.parent != nil {
+		return e.parent.GetVariableElementType(name)
 	}
 	return "", false
 }

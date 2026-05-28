@@ -17,6 +17,7 @@ const (
 	PrimitiveNumber  PrimitiveTypeName = "number"
 	PrimitiveString  PrimitiveTypeName = "string"
 	PrimitiveBoolean PrimitiveTypeName = "boolean"
+	PrimitiveArray   PrimitiveTypeName = "array"
 )
 
 // Expression is the base interface for all expressions.
@@ -101,3 +102,33 @@ type CallExpression struct {
 
 func (*CallExpression) isExpression()                 {}
 func (e *CallExpression) GetLocation() SourceLocation { return e.Location }
+
+// ArrayLiteralExpression is `[elem, ...]`.
+type ArrayLiteralExpression struct {
+	Elements []Expression
+	Location SourceLocation
+}
+
+func (*ArrayLiteralExpression) isExpression()                 {}
+func (e *ArrayLiteralExpression) GetLocation() SourceLocation { return e.Location }
+
+// IndexExpression is `object[index]`.
+type IndexExpression struct {
+	Object   Expression
+	Index    Expression
+	Location SourceLocation
+}
+
+func (*IndexExpression) isExpression()                 {}
+func (e *IndexExpression) GetLocation() SourceLocation { return e.Location }
+
+// IndexAssignExpression is `object[index] = value`.
+type IndexAssignExpression struct {
+	Object   Expression
+	Index    Expression
+	Value    Expression
+	Location SourceLocation
+}
+
+func (*IndexAssignExpression) isExpression()                 {}
+func (e *IndexAssignExpression) GetLocation() SourceLocation { return e.Location }

@@ -225,7 +225,117 @@ func (i *Interpreter) evaluateExpression(expression ast.Expression, env *Environ
 			callEnv.SetVariable(param, val)
 		}
 		return i.executeFunctionBody(fn.Body.Statements, callEnv)
+	case *ast.ArrayLiteralExpression:
+		values := make([]any, len(e.Elements))
+		for j, elem := range e.Elements {
+			v, err := i.evaluateExpression(elem, env)
+			if err != nil {
+				return nil, err
+			}
+			values[j] = v
+		}
+		return values, nil
+	case *ast.IndexExpression:
+		return i.evaluateIndexRead(e, env)
+	case *ast.IndexAssignExpression:
+		return i.evaluateIndexWrite(e, env)
 	default:
 		return nil, fmt.Errorf("unsupported expression type %T", expression)
 	}
+}
+
+func (i *Interpreter) evaluateIndexRead(e *ast.IndexExpression, env *Environment) (any, error) {
+	object, err := i.evaluateExpression(e.Object, env)
+	if err != nil {
+		return nil, err
+	}
+	arr, err := asArray(object, e.Location)
+	if err != nil {
+		return nil, err
+	}
+	index, err := i.evaluateArrayIndex(e.Index, env)
+	if err != nil {
+		return nil, err
+	}
+	if index < 0 || index >= len(arr) {
+		return nil, fmt.Errorf("array index %d out of bounds (length %d)", index, len(arr))
+	}
+	return arr[index], nil
+}
+
+func (i *Interpreter) evaluateIndexWrite(e *ast.IndexAssignExpression, env *Environment) (any, error) {
+	object, err := i.evaluateExpression(e.Object, env)
+	if err != nil {
+		return nil, err
+	}
+	arr, err := asArray(object, e.Location)
+	if err != nil {
+		return nil, err
+	}
+	index, err := i.evaluateArrayIndex(e.Index, env)
+	if err != nil {
+		return nil, err
+	}
+	if index < 0 || index >= len(arr) {
+		return nil, fmt.Errorf("array index %d out of bounds (length %d)", index, len(arr))
+	}
+	value, err := i.evaluateExpression(e.Value, env)
+	if err != nil {
+		return nil, err
+	}
+	arr[index] = value
+	if err := i.assignArray(e.Object, arr, env); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
+func (i *Interpreter) evaluateArrayIndex(indexExpr ast.Expression, env *Environment) (int, error) {
+	indexValue, err := i.evaluateExpression(indexExpr, env)
+	if err != nil {
+		return 0, err
+	}
+	indexFloat, ok := indexValue.(float64)
+	if !ok {
+		return 0, fmt.Errorf("array index must be a number, got %T", indexValue)
+	}
+	if indexFloat != float64(int(indexFloat)) {
+		return 0, fmt.Errorf("array index must be an integer, got %v", indexFloat)
+	}
+	return int(indexFloat), nil
+}
+
+func (i *Interpreter) assignArray(object ast.Expression, arr []any, env *Environment) error {
+	switch target := object.(type) {
+	case *ast.VariableExpression:
+		return env.AssignVariable(target.Name, arr)
+	case *ast.IndexExpression:
+		parent, err := i.evaluateExpression(target.Object, env)
+		if err != nil {
+			return err
+		}
+		parentArr, err := asArray(parent, target.Location)
+		if err != nil {
+			return err
+		}
+		index, err := i.evaluateArrayIndex(target.Index, env)
+		if err != nil {
+			return err
+		}
+		if index < 0 || index >= len(parentArr) {
+			return fmt.Errorf("array index %d out of bounds (length %d)", index, len(parentArr))
+		}
+		parentArr[index] = arr
+		return i.assignArray(target.Object, parentArr, env)
+	default:
+		return fmt.Errorf("invalid array assignment target")
+	}
+}
+
+func asArray(value any, location ast.SourceLocation) ([]any, error) {
+	arr, ok := value.([]any)
+	if !ok {
+		return nil, fmt.Errorf("expected array at line %d, col %d", location.Line, location.Column)
+	}
+	return arr, nil
 }

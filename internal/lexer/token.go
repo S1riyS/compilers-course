@@ -38,6 +38,8 @@ const (
 
 	// Grouping and punctuation.
 	TokenComma     // ,
+	TokenLBracket  // [
+	TokenRBracket  // ]
 	TokenLParen    // (
 	TokenRParen    // )
 	TokenLBrace    // {
@@ -119,6 +121,10 @@ func (tt TokenType) String() string {
 		return "OR"
 	case TokenComma:
 		return "COMMA"
+	case TokenLBracket:
+		return "LBRACKET"
+	case TokenRBracket:
+		return "RBRACKET"
 	case TokenLParen:
 		return "LPAREN"
 	case TokenRParen:

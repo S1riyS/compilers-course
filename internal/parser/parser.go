@@ -292,9 +292,17 @@ func (p *Parser) parseAssignment() (ast.Expression, error) {
 			return nil, err
 		}
 
-		if v, ok := expr.(*ast.VariableExpression); ok {
+		switch target := expr.(type) {
+		case *ast.VariableExpression:
 			return &ast.AssignExpression{
-				Name:     v.Name,
+				Name:     target.Name,
+				Value:    value,
+				Location: sourceLocation(equals),
+			}, nil
+		case *ast.IndexExpression:
+			return &ast.IndexAssignExpression{
+				Object:   target.Object,
+				Index:    target.Index,
 				Value:    value,
 				Location: sourceLocation(equals),
 			}, nil
@@ -464,42 +472,62 @@ func (p *Parser) parseUnary() (ast.Expression, error) {
 			Location: sourceLocation(opToken),
 		}, nil
 	}
-	return p.parseCall()
+	return p.parsePostfix()
 }
 
-// parseCall parses postfix function calls.
-func (p *Parser) parseCall() (ast.Expression, error) {
+// parsePostfix parses postfix calls and index access.
+func (p *Parser) parsePostfix() (ast.Expression, error) {
 	expr, err := p.parsePrimary()
 	if err != nil {
 		return nil, err
 	}
-	for p.match(lexer.TokenLParen) {
-		paren := p.previous()
-		var args []ast.Expression
-		if !p.check(lexer.TokenRParen) {
-			for {
-				arg, aerr := p.parseExpression()
-				if aerr != nil {
-					return nil, aerr
-				}
-				args = append(args, arg)
-				if !p.match(lexer.TokenComma) {
-					break
+	for {
+		if p.match(lexer.TokenLParen) {
+			paren := p.previous()
+			var args []ast.Expression
+			if !p.check(lexer.TokenRParen) {
+				for {
+					arg, aerr := p.parseExpression()
+					if aerr != nil {
+						return nil, aerr
+					}
+					args = append(args, arg)
+					if !p.match(lexer.TokenComma) {
+						break
+					}
 				}
 			}
+			if _, cerr := p.consume(lexer.TokenRParen, "expected ')' after arguments"); cerr != nil {
+				return nil, cerr
+			}
+			v, ok := expr.(*ast.VariableExpression)
+			if !ok {
+				return nil, fmt.Errorf("[Parser Error] line %d, col %d: expected function name before '('", paren.Line, paren.Column)
+			}
+			expr = &ast.CallExpression{
+				Callee:   v.Name,
+				Args:     args,
+				Location: sourceLocation(paren),
+			}
+			continue
 		}
-		if _, cerr := p.consume(lexer.TokenRParen, "expected ')' after arguments"); cerr != nil {
-			return nil, cerr
+		if p.match(lexer.TokenLBracket) {
+			bracket := p.previous()
+			index, ierr := p.parseExpression()
+			if ierr != nil {
+				return nil, ierr
+			}
+			if _, cerr := p.consume(lexer.TokenRBracket, "expected ']' after index"); cerr != nil {
+				return nil, cerr
+			}
+			expr = &ast.IndexExpression{
+				Object:   expr,
+				Index:    index,
+				Location: sourceLocation(bracket),
+			}
+			continue
 		}
-		v, ok := expr.(*ast.VariableExpression)
-		if !ok {
-			return nil, fmt.Errorf("[Parser Error] line %d, col %d: expected function name before '('", paren.Line, paren.Column)
-		}
-		expr = &ast.CallExpression{
-			Callee:   v.Name,
-			Args:     args,
-			Location: sourceLocation(paren),
-		}
+		break
 	}
 	return expr, nil
 }
@@ -547,6 +575,30 @@ func (p *Parser) parsePrimary() (ast.Expression, error) {
 		return &ast.VariableExpression{
 			Name:     token.Value,
 			Location: sourceLocation(token),
+		}, nil
+	}
+
+	if p.match(lexer.TokenLBracket) {
+		bracket := p.previous()
+		var elements []ast.Expression
+		if !p.check(lexer.TokenRBracket) {
+			for {
+				elem, err := p.parseExpression()
+				if err != nil {
+					return nil, err
+				}
+				elements = append(elements, elem)
+				if !p.match(lexer.TokenComma) {
+					break
+				}
+			}
+		}
+		if _, err := p.consume(lexer.TokenRBracket, "expected ']' after array elements"); err != nil {
+			return nil, err
+		}
+		return &ast.ArrayLiteralExpression{
+			Elements: elements,
+			Location: sourceLocation(bracket),
 		}, nil
 	}
 

@@ -254,6 +254,8 @@ var operators = map[string]TokenType{
 	"<":  TokenLt,
 	">":  TokenGt,
 	"!":  TokenExcl,
+	"[":  TokenLBracket,
+	"]":  TokenRBracket,
 	"(":  TokenLParen,
 	")":  TokenRParen,
 	"{":  TokenLBrace,

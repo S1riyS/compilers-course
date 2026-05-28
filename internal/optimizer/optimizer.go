@@ -147,6 +147,28 @@ func optimizeExpr(e ast.Expression) ast.Expression {
 			Args:     args,
 			Location: ex.Location,
 		}
+	case *ast.ArrayLiteralExpression:
+		elements := make([]ast.Expression, len(ex.Elements))
+		for i := range ex.Elements {
+			elements[i] = optimizeExpr(ex.Elements[i])
+		}
+		return &ast.ArrayLiteralExpression{
+			Elements: elements,
+			Location: ex.Location,
+		}
+	case *ast.IndexExpression:
+		return &ast.IndexExpression{
+			Object:   optimizeExpr(ex.Object),
+			Index:    optimizeExpr(ex.Index),
+			Location: ex.Location,
+		}
+	case *ast.IndexAssignExpression:
+		return &ast.IndexAssignExpression{
+			Object:   optimizeExpr(ex.Object),
+			Index:    optimizeExpr(ex.Index),
+			Value:    optimizeExpr(ex.Value),
+			Location: ex.Location,
+		}
 	default:
 		return e
 	}
